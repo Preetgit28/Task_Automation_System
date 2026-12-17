@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}{{ cfg.title }} | Task Automation System{% endblock %}
+{% block content %}
+<h1 class="h3 mb-1">{{ 'Edit' if editing else 'Add' }} {{ cfg.title }}</h1>
+<p class="text-muted">Employee: {{ employee.employee_code }} - {{ employee.full_name }}</p>
+{% if kind == 'night' %}<div class="alert alert-info">Night duty must be outside office hours (7:00 PM to 10:00 AM). Rest is scheduled automatically, hour for hour, on the next working day.</div>{% endif %}
+{% if warnings %}
+<div class="alert alert-warning"><strong>Please check:</strong>
+  <ul class="mb-0">{% for w in warnings %}<li>{{ w }}</li>{% endfor %}</ul>
+  <div class="mt-2">Press <strong>Save Anyway</strong> to keep the record, or <strong>Cancel</strong> to go back.</div></div>
+{% endif %}
+<div class="card shadow-sm form-card"><div class="card-body p-4">
+  <form method="post" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {% for f in cfg.fields %}
+      <div class="mb-3">
+        <label class="form-label" for="{{ f.name }}">{{ f.label }}{% if f.required %} <span class="text-danger">*</span>{% endif %}</label>
+        {% if f.type == 'select' %}
+          <select class="form-select {{ 'is-invalid' if errors.get(f.name) }}" id="{{ f.name }}" name="{{ f.name }}">
+            {% for o in f.options %}<option value="{{ o }}" {{ 'selected' if values.get(f.name) == o }}>{{ o or '-' }}</option>{% endfor %}
+          </select>
+        {% else %}
+          <input class="form-control {{ 'is-invalid' if errors.get(f.name) }}" id="{{ f.name }}" name="{{ f.name }}" type="{{ f.type }}"
+                 value="{{ values.get(f.name) if values.get(f.name) is not none else '' }}">
+        {% endif %}
+        {% if errors.get(f.name) %}<div class="invalid-feedback">{{ errors[f.name] }}</div>{% endif %}
+      </div>
+    {% endfor %}
+    {% if warnings %}<button class="btn btn-warning" type="submit" name="confirm_overlap" value="1">Save Anyway</button>
+    {% else %}<button class="btn btn-primary" type="submit">Save</button>{% endif %}
+    <a class="btn btn-outline-secondary" href="{{ url_for('records.employee_page', employee_id=employee.id) }}">Cancel</a>
+  </form>
+</div></div>
+{% endblock %}

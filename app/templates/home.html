@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Home | Task Automation System{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Home</h1>
+<div class="row g-3 mb-3">
+  <div class="col-md-3"><div class="card shadow-sm stat-card"><div class="card-body"><div class="text-muted">Active Projects</div><div class="display-6">{{ projects }}</div></div></div></div>
+  <div class="col-md-3"><div class="card shadow-sm stat-card"><div class="card-body"><div class="text-muted">Active Employees</div><div class="display-6">{{ active }}</div></div></div></div>
+  <div class="col-md-3"><div class="card shadow-sm stat-card"><div class="card-body"><div class="text-muted">Inactive Employees</div><div class="display-6">{{ inactive }}</div></div></div></div>
+  <div class="col-md-3"><div class="card shadow-sm stat-card border-danger"><div class="card-body"><div class="text-muted">Overdue Tasks</div><div class="display-6 text-danger">{{ dash.overdue }}</div>
+    {% if dash.overdue %}<a href="{{ url_for('tasks.list_view', overdue=1, status='') }}">View</a>{% endif %}</div></div></div>
+</div>
+<h2 class="h5">Tasks by Status</h2>
+<div class="row g-3 mb-4">
+  {% for s, n in dash.counts.items() %}
+  <div class="col-6 col-md-3"><div class="card shadow-sm stat-card"><div class="card-body"><div class="text-muted">{{ s }}</div><div class="display-6">{{ n }}</div></div></div></div>
+  {% endfor %}
+</div>
+<a class="btn btn-primary" href="{{ url_for('projects.new') }}">Add Project</a>
+<a class="btn btn-outline-primary" href="{{ url_for('employees.new') }}">Add Employee</a>
+<a class="btn btn-outline-secondary" href="{{ url_for('tasks.list_view') }}">View Tasks</a>
+{% endblock %}

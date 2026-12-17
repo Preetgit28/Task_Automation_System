@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field with context %}
+{% block title %}Edit Holiday | Task Automation System{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Edit Holiday</h1>
+<div class="card shadow-sm form-card"><div class="card-body p-4">
+  <form method="post" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {{ field('holiday_date', 'Date', 'date', required=True, values=values, errors=errors) }}
+    {{ field('name', 'Holiday Name', required=True, values=values, errors=errors) }}
+    <button class="btn btn-primary" type="submit">Save</button>
+    <a class="btn btn-outline-secondary" href="{{ url_for('holidays.list_view') }}">Cancel</a>
+  </form>
+</div></div>
+{% endblock %}

@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "_macros.html" import priority_badge, status_badge %}
+{% block title %}{{ project.name }} | Task Automation System{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-start mb-3">
+  <div>
+    <h1 class="h3 mb-1">{{ project.project_code }} - {{ project.name }}
+      <span class="badge text-bg-{{ 'success' if project.status == 'Active' else 'secondary' }} fs-6">{{ project.status }}</span></h1>
+    <div class="text-muted">{{ project.description or 'No description.' }}</div>
+  </div>
+  <div class="text-nowrap">
+    <a class="btn btn-outline-primary" href="{{ url_for('projects.edit', project_id=project.id) }}">Edit</a>
+    <form class="d-inline" method="post" action="{{ url_for('projects.change_status', project_id=project.id) }}"
+          {% if project.status == 'Active' %}onsubmit="return confirm('Close this project? Its tasks can no longer be changed until it is reopened.');"{% endif %}>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="action" value="{{ 'close' if project.status == 'Active' else 'reopen' }}">
+      <button class="btn btn-outline-{{ 'danger' if project.status == 'Active' else 'success' }}" type="submit">{{ 'Close Project' if project.status == 'Active' else 'Reopen Project' }}</button>
+    </form>
+  </div>
+</div>
+<div class="d-flex justify-content-between align-items-center mb-2">
+  <h2 class="h5 mb-0">Tasks</h2>
+  {% if project.status == 'Active' %}<a class="btn btn-primary" href="{{ url_for('tasks.new', project_id=project.id) }}">Add Task</a>{% endif %}
+</div>
+<div class="table-responsive"><table class="table table-bordered bg-white align-middle">
+  <thead class="table-light"><tr><th>Task</th><th>Title</th><th>Priority</th><th>Status</th><th>Start</th><th>Due</th></tr></thead>
+  <tbody>
+  {% for t in tasks %}
+    <tr><td><a href="{{ url_for('tasks.detail', task_id=t.id) }}">{{ t.task_code }}</a></td><td>{{ t.title }}</td>
+      <td>{{ priority_badge(t.priority) }}</td>
+      <td>{{ status_badge(t.status) }}{% if t.is_overdue %} <span class="badge text-bg-danger">Overdue</span>{% endif %}</td>
+      <td>{{ t.start_date|dmy }}</td><td>{{ t.due_date|dmy }}</td></tr>
+  {% else %}<tr><td colspan="6" class="text-center text-muted">No tasks yet.</td></tr>{% endfor %}
+  </tbody></table></div>
+{% endblock %}

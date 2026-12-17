@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="alert alert-warning"><strong>{{ title }}</strong><br>{{ message }}</div>
+<a class="btn btn-outline-secondary" href="{{ url_for('main.home') }}">Go to Home</a>
+{% endblock %}

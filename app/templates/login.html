@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Log In | Task Automation System{% endblock %}
+{% block content %}
+<div class="card shadow-sm mx-auto form-card" style="max-width:420px">
+  <div class="card-body p-4">
+    <h1 class="h4 mb-3">Admin Log In</h1>
+    <form method="post" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="mb-3">
+        <label class="form-label" for="email">Email</label>
+        <input class="form-control" id="email" name="email" type="email" required autofocus>
+      </div>
+      <div class="mb-3">
+        <label class="form-label" for="password">Password</label>
+        <input class="form-control" id="password" name="password" type="password" required>
+      </div>
+      <button class="btn btn-primary w-100" type="submit">Log In</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

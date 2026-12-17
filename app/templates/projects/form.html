@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field with context %}
+{% block title %}{{ title }} | Task Automation System{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">{{ title }}</h1>
+<div class="card shadow-sm form-card"><div class="card-body p-4">
+  <form method="post" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {{ field('project_code', 'Project ID', required=True, hint='Letters, numbers and hyphens, for example PRJ01', values=values, errors=errors) }}
+    {{ field('name', 'Project Name', required=True, values=values, errors=errors) }}
+    <div class="mb-3"><label class="form-label" for="description">Description</label>
+      <textarea class="form-control" id="description" name="description" rows="4">{{ values.get('description') or '' }}</textarea></div>
+    <button class="btn btn-primary" type="submit">Save</button>
+    <a class="btn btn-outline-secondary" href="{{ url_for('projects.list_view') }}">Cancel</a>
+  </form>
+</div></div>
+{% endblock %}

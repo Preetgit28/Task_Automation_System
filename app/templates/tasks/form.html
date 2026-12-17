@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field with context %}
+{% block title %}{{ title }} | Task Automation System{% endblock %}
+{% block content %}
+<h1 class="h3 mb-1">{{ title }}</h1>
+<p class="text-muted">Project: {{ project.project_code }} - {{ project.name }}</p>
+{% if errors.get('_') %}<div class="alert alert-danger">{{ errors['_'] }}</div>{% endif %}
+<div class="card shadow-sm form-card"><div class="card-body p-4">
+  <form method="post" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {{ field('title', 'Task Title', required=True, values=values, errors=errors) }}
+    <div class="mb-3"><label class="form-label" for="description">Description</label>
+      <textarea class="form-control" id="description" name="description" rows="3">{{ values.get('description') or '' }}</textarea></div>
+    <div class="mb-3"><label class="form-label" for="priority">Priority <span class="text-danger">*</span></label>
+      <select class="form-select {{ 'is-invalid' if errors.get('priority') }}" id="priority" name="priority">
+        {% for p in priorities %}<option {{ 'selected' if values.get('priority') == p }}>{{ p }}</option>{% endfor %}</select>
+      {% if errors.get('priority') %}<div class="invalid-feedback">{{ errors['priority'] }}</div>{% endif %}</div>
+    {% if editing and task.status != 'Not Started' %}
+      <div class="mb-3"><label class="form-label">Start Date</label><div class="form-control-plaintext">{{ task.start_date|dmy }} (locked once the task has started)</div></div>
+    {% else %}
+      {{ field('start_date', 'Start Date', 'date', required=True, values=values, errors=errors) }}
+    {% endif %}
+    {% if editing %}
+      <div class="mb-3"><label class="form-label">Due Date</label>
+        <div class="form-control-plaintext">{{ task.due_date|dmy }} (change it from the task page)</div></div>
+    {% else %}
+      {{ field('due_date', 'Due Date', 'date', required=True, values=values, errors=errors) }}
+    {% endif %}
+    {{ field('estimated_hours', 'Estimated Hours (optional)', 'number', hint='Optional. Up to 2 decimals.', values=values, errors=errors) }}
+    <button class="btn btn-primary" type="submit">Save</button>
+    <a class="btn btn-outline-secondary" href="{{ url_for('projects.detail', project_id=project.id) if not editing else url_for('tasks.detail', task_id=task.id) }}">Cancel</a>
+  </form>
+</div></div>
+{% endblock %}

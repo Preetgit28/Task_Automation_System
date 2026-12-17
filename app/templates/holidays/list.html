@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field with context %}
+{% block title %}Holidays | Task Automation System{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Company Holidays</h1>
+<p class="text-muted">Saturdays and Sundays are always days off. Add other company holidays here.</p>
+<div class="card shadow-sm mb-4"><div class="card-body">
+  <form method="post" class="row g-2 align-items-start" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="col-md-3"><input class="form-control {{ 'is-invalid' if errors.get('holiday_date') }}" type="date" name="holiday_date" aria-label="Holiday date"
+      value="{{ values.get('holiday_date') or '' }}" required>{% if errors.get('holiday_date') %}<div class="invalid-feedback">{{ errors['holiday_date'] }}</div>{% endif %}</div>
+    <div class="col-md-6"><input class="form-control {{ 'is-invalid' if errors.get('name') }}" name="name" placeholder="Holiday name" aria-label="Holiday name"
+      value="{{ values.get('name') or '' }}" required>{% if errors.get('name') %}<div class="invalid-feedback">{{ errors['name'] }}</div>{% endif %}</div>
+    <div class="col-md-3"><button class="btn btn-primary w-100" type="submit">Add Holiday</button></div>
+  </form>
+</div></div>
+<div class="table-responsive"><table class="table table-bordered bg-white align-middle">
+  <thead class="table-light"><tr><th>Date</th><th>Day</th><th>Holiday</th><th>Actions</th></tr></thead>
+  <tbody>
+  {% for h in holidays %}
+    <tr class="{{ 'text-muted' if h.holiday_date < today }}"><td>{{ h.holiday_date|dmy }}</td><td>{{ h.holiday_date.strftime('%A') }}</td><td>{{ h.name }}</td>
+      <td class="text-nowrap"><a class="btn btn-sm btn-outline-primary" href="{{ url_for('holidays.edit', holiday_id=h.id) }}">Edit</a>
+        <form class="d-inline" method="post" action="{{ url_for('holidays.delete', holiday_id=h.id) }}" onsubmit="return confirm('Remove this holiday?');">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn btn-sm btn-outline-danger" type="submit">Remove</button></form></td></tr>
+  {% else %}<tr><td colspan="4" class="text-center text-muted">No holidays added.</td></tr>{% endfor %}
+  </tbody></table></div>
+{% endblock %}

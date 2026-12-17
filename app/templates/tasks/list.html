@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "_macros.html" import priority_badge, status_badge %}
+{% block title %}Tasks | Task Automation System{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Tasks</h1>
+<form class="row g-2 mb-3" method="get">
+  <div class="col-md-3"><select class="form-select" name="project_id" aria-label="Project">
+    <option value="">All projects</option>
+    {% for p in projects %}<option value="{{ p.id }}" {{ 'selected' if f.project_id == p.id }}>{{ p.project_code }} - {{ p.name }}</option>{% endfor %}</select></div>
+  <div class="col-md-2"><select class="form-select" name="status" aria-label="Status">
+    <option value="">All statuses</option>
+    {% for s in statuses %}<option {{ 'selected' if f.status == s }}>{{ s }}</option>{% endfor %}</select></div>
+  <div class="col-md-2"><select class="form-select" name="priority" aria-label="Priority">
+    <option value="">All priorities</option>
+    {% for p in priorities %}<option {{ 'selected' if f.priority == p }}>{{ p }}</option>{% endfor %}</select></div>
+  <div class="col-md-3"><input class="form-control" name="q" value="{{ f.query }}" placeholder="Search by title"></div>
+  <div class="col-md-2"><button class="btn btn-outline-primary w-100" type="submit">Filter</button></div>
+  <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" name="overdue" value="1" id="overdue" {{ 'checked' if f.overdue_only }}>
+    <label class="form-check-label" for="overdue">Show overdue tasks only</label></div></div>
+</form>
+<div class="table-responsive"><table class="table table-bordered bg-white align-middle">
+  <thead class="table-light"><tr><th>Task</th><th>Title</th><th>Project</th><th>Priority</th><th>Status</th><th>Start</th><th>Due</th></tr></thead>
+  <tbody>
+  {% for t in tasks %}
+    <tr><td><a href="{{ url_for('tasks.detail', task_id=t.id) }}">{{ t.task_code }}</a></td><td>{{ t.title }}</td><td>{{ t.project_name }}</td>
+      <td>{{ priority_badge(t.priority) }}</td>
+      <td>{{ status_badge(t.status) }}{% if t.is_overdue %} <span class="badge text-bg-danger">Overdue</span>{% endif %}</td>
+      <td>{{ t.start_date|dmy }}</td><td>{{ t.due_date|dmy }}</td></tr>
+  {% else %}<tr><td colspan="7" class="text-center text-muted">No tasks found.</td></tr>{% endfor %}
+  </tbody></table></div>
+{% endblock %}

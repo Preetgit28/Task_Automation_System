@@ -1,0 +1,15 @@
+{% macro field(name, label, type='text', required=False, hint='', values={}, errors={}) %}
+  <div class="mb-3">
+    <label class="form-label" for="{{ name }}">{{ label }}{% if required %} <span class="text-danger">*</span>{% endif %}</label>
+    <input class="form-control {{ 'is-invalid' if errors.get(name) }}" id="{{ name }}" name="{{ name }}" type="{{ type }}"
+           value="{{ values.get(name) if values.get(name) is not none else '' }}" {{ 'required' if required }}>
+    {% if hint %}<div class="form-text">{{ hint }}</div>{% endif %}
+    {% if errors.get(name) %}<div class="invalid-feedback">{{ errors[name] }}</div>{% endif %}
+  </div>
+{% endmacro %}
+{% macro priority_badge(p) %}
+  <span class="badge text-bg-{{ {'SEV-3':'danger','High':'warning','Medium':'primary','Low':'secondary'}[p] }}">{{ p }}</span>
+{% endmacro %}
+{% macro status_badge(s) %}
+  <span class="badge text-bg-{{ {'Not Started':'secondary','In Progress':'primary','Blocked':'danger','Completed':'success'}[s] }}">{{ s }}</span>
+{% endmacro %}

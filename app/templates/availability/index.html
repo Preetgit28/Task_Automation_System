@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Availability | Task Automation System{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Employee Availability</h1>
+<form class="row g-2 mb-3" method="get">
+  <div class="col-sm-3"><label class="form-label" for="start">From</label><input class="form-control" type="date" id="start" name="start" value="{{ start }}" required></div>
+  <div class="col-sm-3"><label class="form-label" for="end">To</label><input class="form-control" type="date" id="end" name="end" value="{{ end }}" required></div>
+  <div class="col-sm-2 d-flex align-items-end"><button class="btn btn-primary w-100" type="submit">Check</button></div>
+</form>
+{% if error %}<div class="alert alert-danger">{{ error }}</div>{% else %}
+<p class="text-muted">Showing {{ start|dmy }} to {{ end|dmy }}. Working days exclude Saturdays, Sundays and company holidays. A full day off means no productive hours are left that day.</p>
+<div class="table-responsive"><table class="table table-bordered bg-white align-middle">
+  <thead class="table-light"><tr><th>Employee</th><th>Status</th><th>Working Days</th><th>Full Days Off</th><th>Hours Lost</th><th>Hours Left</th><th></th></tr></thead>
+  <tbody>
+  {% for r in results %}
+    <tr><td>{{ r.employee.employee_code }} - {{ r.employee.full_name }}</td>
+      <td><span class="badge text-bg-{{ {'Available':'success','Partly available':'warning','Unavailable':'danger','No working days':'secondary'}[r.status] }}">{{ r.status }}</span></td>
+      <td>{{ r.working_days }}</td><td>{{ r.full_off_dates|map('dmy')|join(', ') or '-' }}</td>
+      <td>{{ '%.1f'|format(r.lost_hours) }}</td><td>{{ '%.1f'|format(r.left_hours) }}</td>
+      <td><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('availability.detail', employee_id=r.employee.id, start=start, end=end) }}">Day by Day</a></td></tr>
+  {% else %}<tr><td colspan="7" class="text-center text-muted">No active employees.</td></tr>{% endfor %}
+  </tbody></table></div>
+{% endif %}
+{% endblock %}

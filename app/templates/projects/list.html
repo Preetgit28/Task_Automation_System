@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Projects | Task Automation System{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h3 mb-0">Projects</h1>
+  <a class="btn btn-primary" href="{{ url_for('projects.new') }}">Add Project</a>
+</div>
+<form class="row g-2 mb-3" method="get">
+  <div class="col-sm-3"><select class="form-select" name="status" aria-label="Status">
+    <option value="Active" {{ 'selected' if status == 'Active' }}>Active</option>
+    <option value="Closed" {{ 'selected' if status == 'Closed' }}>Closed</option>
+    <option value="all" {{ 'selected' if status not in ('Active','Closed') }}>All</option></select></div>
+  <div class="col-sm-6"><input class="form-control" name="q" value="{{ q }}" placeholder="Search by name or Project ID"></div>
+  <div class="col-sm-3"><button class="btn btn-outline-primary w-100" type="submit">Filter</button></div>
+</form>
+<div class="table-responsive"><table class="table table-bordered bg-white align-middle">
+  <thead class="table-light"><tr><th>Project ID</th><th>Name</th><th>Status</th><th>Tasks</th><th>Open Tasks</th><th>Actions</th></tr></thead>
+  <tbody>
+  {% for p in projects %}
+    <tr><td>{{ p.project_code }}</td><td>{{ p.name }}</td>
+      <td><span class="badge text-bg-{{ 'success' if p.status == 'Active' else 'secondary' }}">{{ p.status }}</span></td>
+      <td>{{ p.task_count }}</td><td>{{ p.open_count }}</td>
+      <td><a class="btn btn-sm btn-outline-primary" href="{{ url_for('projects.detail', project_id=p.id) }}">Open</a></td></tr>
+  {% else %}<tr><td colspan="6" class="text-center text-muted">No projects found.</td></tr>{% endfor %}
+  </tbody></table></div>
+{% endblock %}

@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Deactivate Employee | Task Automation System{% endblock %}
+{% block content %}
+<h1 class="h3">Deactivate {{ employee.full_name }}</h1>
+<p>Choose who takes over each unfinished task. A task left without a replacement stays with this employee and is marked Inactive on its page.</p>
+<form method="post">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <div class="table-responsive"><table class="table table-bordered bg-white align-middle">
+    <thead class="table-light"><tr><th>Task</th><th>Priority</th><th>Status</th><th>Dates Checked</th><th>Replacement</th></tr></thead>
+    <tbody>
+    {% for t in tasks %}
+      <tr><td>{{ t.task_code }} - {{ t.title }}</td><td>{{ t.priority }}</td><td>{{ t.status }}</td>
+        <td>{{ t.start|dmy }}{% if t.end != t.start %} to {{ t.end|dmy }}{% endif %}</td>
+        <td><select class="form-select" name="replace_{{ t.task_id }}" aria-label="Replacement for {{ t.task_code }}">
+          <option value="">No replacement for now</option>
+          {% for r in t.candidates %}<option value="{{ r.employee.id }}">{{ r.employee.full_name }} - {{ r.status }}, {{ r.workload }} in progress</option>{% endfor %}
+        </select></td></tr>
+    {% else %}
+      <tr><td colspan="5" class="text-muted">No unfinished tasks.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  <button class="btn btn-danger" type="submit">Deactivate Employee</button>
+  <a class="btn btn-outline-secondary" href="{{ url_for('employees.list_view') }}">Cancel</a>
+</form>
+{% endblock %}

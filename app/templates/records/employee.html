@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Availability Records | Task Automation System{% endblock %}
+{% macro actions(kind, r) %}
+  {% if r.status == 'Active' %}
+  <a class="btn btn-sm btn-outline-primary" href="{{ url_for('records.edit', kind=kind, record_id=r.id) }}">Edit</a>
+  <form class="d-inline" method="post" action="{{ url_for('records.cancel', kind=kind, record_id=r.id) }}" onsubmit="return confirm('Cancel this record?');">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn btn-sm btn-outline-danger" type="submit">Cancel</button></form>
+  {% endif %}
+{% endmacro %}
+{% macro head(kind) %}
+  <div class="d-flex justify-content-between align-items-center mb-2"><h2 class="h5 mb-0">{{ config[kind].title }}</h2>
+    <a class="btn btn-sm btn-primary" href="{{ url_for('records.new', employee_id=employee.id, kind=kind) }}">Add {{ config[kind].title }}</a></div>
+{% endmacro %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h3 mb-0">Availability Records: {{ employee.employee_code }} - {{ employee.full_name }}</h1>
+  <a class="btn btn-outline-secondary" href="{{ url_for('availability.detail', employee_id=employee.id) }}">View Availability</a>
+</div>
+<div class="card shadow-sm mb-3"><div class="card-body">{{ head('leave') }}
+  <table class="table table-sm mb-0"><thead><tr><th>Date</th><th>Type</th><th>Reason</th><th>Status</th><th></th></tr></thead><tbody>
+  {% for r in data.leave %}<tr class="{{ 'text-muted' if r.status == 'Cancelled' }}"><td>{{ r.leave_date|dmy }}</td><td>{{ r.leave_type }}</td><td>{{ r.reason or '-' }}</td><td>{{ r.state }}</td><td class="text-nowrap">{{ actions('leave', r) }}</td></tr>
+  {% else %}<tr><td colspan="5" class="text-muted">No leave records.</td></tr>{% endfor %}</tbody></table></div></div>
+<div class="card shadow-sm mb-3"><div class="card-body">{{ head('comp_off') }}
+  <table class="table table-sm mb-0"><thead><tr><th>Date Worked</th><th>Earned</th><th>Day Taken</th><th>Part</th><th>Take By</th><th>State</th><th></th></tr></thead><tbody>
+  {% for r in data.comp_off %}<tr class="{{ 'text-muted' if r.status == 'Cancelled' }}"><td>{{ r.worked_date|dmy }}</td><td>{{ r.duration }}</td><td>{{ r.taken_on|dmy }}</td><td>{{ r.taken_part or '-' }}</td><td>{{ r.expiry_date|dmy }}</td><td>{{ r.state }}</td><td class="text-nowrap">{{ actions('comp_off', r) }}</td></tr>
+  {% else %}<tr><td colspan="7" class="text-muted">No comp-off records.</td></tr>{% endfor %}</tbody></table></div></div>
+<div class="card shadow-sm mb-3"><div class="card-body">{{ head('support') }}
+  <table class="table table-sm mb-0"><thead><tr><th>Date</th><th>Time</th><th>Notes</th><th>Status</th><th></th></tr></thead><tbody>
+  {% for r in data.support %}<tr class="{{ 'text-muted' if r.status == 'Cancelled' }}"><td>{{ r.duty_date|dmy }}</td><td>{{ r.start_time }} - {{ r.end_time }}</td><td>{{ r.notes or '-' }}</td><td>{{ r.state }}</td><td class="text-nowrap">{{ actions('support', r) }}</td></tr>
+  {% else %}<tr><td colspan="5" class="text-muted">No support duty records.</td></tr>{% endfor %}</tbody></table></div></div>
+<div class="card shadow-sm mb-3"><div class="card-body">{{ head('night') }}
+  <table class="table table-sm mb-0"><thead><tr><th>Start Date</th><th>Time</th><th>Hours</th><th>Notes</th><th>Status</th><th></th></tr></thead><tbody>
+  {% for r in data.night %}<tr class="{{ 'text-muted' if r.status == 'Cancelled' }}"><td>{{ r.duty_date|dmy }}</td><td>{{ r.start_time }} - {{ r.end_time }}</td><td>{{ r.hours }}</td><td>{{ r.notes or '-' }}</td><td>{{ r.state }}</td><td class="text-nowrap">{{ actions('night', r) }}</td></tr>
+  {% else %}<tr><td colspan="6" class="text-muted">No night duty records.</td></tr>{% endfor %}</tbody></table></div></div>
+<div class="card shadow-sm mb-3"><div class="card-body"><h2 class="h5">Rest Days (scheduled automatically from night duty)</h2>
+  <table class="table table-sm mb-0"><thead><tr><th>Rest Date</th><th>Rest Hours</th><th>Full Day</th><th>Status</th></tr></thead><tbody>
+  {% for r in data.rests %}<tr class="{{ 'text-muted' if r.status == 'Cancelled' }}"><td>{{ r.rest_date|dmy }}</td><td>{{ r.rest_hours }}</td><td>{{ 'Yes' if r.is_full_day else 'No' }}</td><td>{{ r.status }}</td></tr>
+  {% else %}<tr><td colspan="4" class="text-muted">No rest days.</td></tr>{% endfor %}</tbody></table></div></div>
+{% endblock %}

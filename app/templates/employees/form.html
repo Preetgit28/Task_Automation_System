@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} | Task Automation System{% endblock %}
+{% macro field(name, label, type='text', required=False, hint='') %}
+  <div class="mb-3">
+    <label class="form-label" for="{{ name }}">{{ label }}{% if required %} <span class="text-danger">*</span>{% endif %}</label>
+    <input class="form-control {{ 'is-invalid' if errors.get(name) }}" id="{{ name }}" name="{{ name }}" type="{{ type }}"
+           value="{{ values.get(name) if values.get(name) is not none else '' }}" {{ 'required' if required }}>
+    {% if hint %}<div class="form-text">{{ hint }}</div>{% endif %}
+    {% if errors.get(name) %}<div class="invalid-feedback">{{ errors[name] }}</div>{% endif %}
+  </div>
+{% endmacro %}
+{% block content %}
+<h1 class="h3 mb-3">{{ title }}</h1>
+<div class="card shadow-sm form-card"><div class="card-body p-4">
+  <form method="post" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {{ field('employee_code', 'Employee ID', required=True, hint='Letters, numbers and hyphens, for example EMP001') }}
+    {{ field('full_name', 'Full Name', required=True) }}
+    {{ field('email', 'Email', 'email', required=True) }}
+    {{ field('designation', 'Designation') }}
+    {{ field('joining_date', 'Joining Date', 'date') }}
+    <button class="btn btn-primary" type="submit">Save</button>
+    <a class="btn btn-outline-secondary" href="{{ url_for('employees.list_view') }}">Cancel</a>
+  </form>
+</div></div>
+{% endblock %}
