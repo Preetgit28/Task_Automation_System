@@ -12,6 +12,11 @@ D = date  # "today" in these tests is Wednesday 16/12/2026
 
 
 class Base4(Base3):  # employees: 1 Asha, 2 Ravi (active), 3 Meera (inactive)
+    def setUp(self):
+        super().setUp()
+        from app.services import availability_service
+        availability_service.assignment_repo = svc.repo
+
     def make(self, project=None, **kw):
         self.project_row = project or getattr(self, "project_row", None) or self.project()
         return task_service.get(self.task(self.project_row, **kw))
@@ -26,12 +31,12 @@ class DateTests(Base4):
         started = self.make(start_date="2026-12-14", due_date="2026-12-24")
         self.assertEqual(svc.check_window(started), (D(2026, 12, 16), D(2026, 12, 24)))
         late = self.make(start_date="2026-12-01", due_date="2026-12-15")
-        self.assertEqual(svc.check_window(late), (D(2026, 12, 16), D(2026, 12, 16)))
+        self.assertEqual(svc.check_window(late), (D(2026, 12, 1), D(2026, 12, 16)))
 
     def test_overdue_on_a_weekend_checks_the_next_working_day(self):
         late = self.make(start_date="2026-12-01", due_date="2026-12-15")
         self.today = D(2026, 12, 19)  # Saturday
-        self.assertEqual(svc.check_window(late), (D(2026, 12, 21), D(2026, 12, 21)))
+        self.assertEqual(svc.check_window(late), (D(2026, 12, 1), D(2026, 12, 19)))
 
 
 class RankingTests(Base4):
@@ -55,7 +60,7 @@ class RankingTests(Base4):
 
     def test_half_day_leave_stays_available(self):
         self.leave(1, "2026-12-21", "First Half")
-        row = svc.panel(self.make())["others"][0]
+        row = next(r for r in svc.panel(self.make())["others"] if r["employee"]["id"] == 1)
         self.assertEqual((row["status"], row["lost_hours"]), ("Available", 4))
 
     def test_warning_and_next_free_date_when_no_one_is_available(self):
@@ -67,11 +72,11 @@ class RankingTests(Base4):
 
     def test_sev3_lists_people_on_lower_priority_tasks(self):
         low = self.make(priority="Low")
-        svc.assign(low, [1], "")
+        svc.assign(low, [1], "", {1: "4"})
         urgent = self.make(priority="SEV-3", start_date="2026-12-21", due_date="2026-12-22")
         self.assertEqual(svc.panel(urgent)["movable"], [])   # someone is Available
-        for who in (1, 2):
-            self.leave(who, "2026-12-21")
+        self.leave(1, "2026-12-21", "First Half")
+        self.leave(2, "2026-12-21")
         movable = svc.panel(urgent)["movable"]
         self.assertEqual(self.names(movable), ["Asha"])
         self.assertEqual(movable[0]["tasks"][0]["task_code"], "PRJ01-T001")
@@ -110,7 +115,7 @@ class AssignmentTests(Base4):
     def test_handover_moves_only_chosen_tasks(self):
         first, second = self.make(), self.make()
         for t in (first, second):
-            svc.assign(t, [1], "")
+            svc.assign(t, [1], "", {1: "4"})
         self.assertIsNone(svc.deactivate_with_handover(1, {f"replace_{first['id']}": "2"}))
         self.assertFalse(employee_service.get(1)["is_active"])
         self.assertEqual([a["employee_id"] for a in svc.panel(first)["assigned"]], [2])

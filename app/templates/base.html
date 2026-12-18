@@ -19,6 +19,7 @@
         <li class="nav-item"><a class="nav-link" href="{{ url_for('employees.list_view') }}">Employees</a></li>
         <li class="nav-item"><a class="nav-link" href="{{ url_for('availability.index') }}">Availability</a></li>
         <li class="nav-item"><a class="nav-link" href="{{ url_for('holidays.list_view') }}">Holidays</a></li>
+        <li class="nav-item"><a class="nav-link" href="{{ url_for('alerts.index') }}">Alerts <span id="alert-count" class="badge text-bg-warning"></span></a></li>
       </ul>
       <span class="navbar-text me-3">{{ session.get('admin_email') }}</span>
       <form method="post" action="{{ url_for('auth.logout') }}" class="d-flex">
@@ -28,7 +29,8 @@
       {% endif %}
     </div>
   </nav>
-  <main class="container py-4">
+  <script src="{{ url_for('static', filename='js/assignment_schedule.js') }}"></script>
+  <main class="container app-shell py-4">
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% for category, message in messages %}
         <div class="alert alert-{{ category }}">{{ message }}</div>
@@ -36,5 +38,37 @@
     {% endwith %}
     {% block content %}{% endblock %}
   </main>
+  {% if session.get('admin_id') %}
+  <script>
+    (function () {
+      const button = document.getElementById("enable-notifications");
+      if (button) button.addEventListener("click", function () {
+        if ("Notification" in window) Notification.requestPermission();
+      });
+      const seen = JSON.parse(localStorage.getItem("taskAutomationSeenAlerts") || "[]");
+      async function refreshAlerts() {
+        try {
+          const response = await fetch("{{ url_for('alerts.unread') }}");
+          if (!response.ok) return;
+          const data = await response.json();
+          document.getElementById("alert-count").textContent = data.alerts.length || "";
+          if ("Notification" in window && Notification.permission === "granted") {
+            data.alerts.forEach(function (alert) {
+              if (!seen.includes(alert.id)) {
+                new Notification("Task Automation System", {body: alert.message});
+                seen.push(alert.id);
+              }
+            });
+            localStorage.setItem("taskAutomationSeenAlerts", JSON.stringify(seen));
+          }
+        } catch (error) {
+          console.warn("Could not refresh alerts.", error);
+        }
+      }
+      refreshAlerts();
+      setInterval(refreshAlerts, 60000);
+    })();
+  </script>
+  {% endif %}
 </body>
 </html>

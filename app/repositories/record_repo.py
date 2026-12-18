@@ -104,3 +104,10 @@ def nights_between(start, end, employee_id=None):
 def rests_between(start, end, employee_id=None):
     return _between("SELECT id, employee_id, night_duty_id, rest_date, rest_hours FROM rest_adjustments"
                     " WHERE status='Scheduled' AND rest_date BETWEEN %s AND %s", start, end, employee_id)
+
+
+def expiring_comp_offs(start, end):
+    return fetch_all(
+        "SELECT id, employee_id, expiry_date FROM comp_off_records"
+        " WHERE status='Active' AND taken_on IS NULL AND expiry_date BETWEEN %s AND %s",
+        (start, end))

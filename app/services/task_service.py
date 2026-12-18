@@ -3,7 +3,7 @@ from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 
 from app import clock
-from app.repositories import task_repo as repo
+from app.repositories import holiday_repo, task_repo as repo
 from app.repositories.connection import DuplicateError
 
 PRIORITIES = ("SEV-3", "High", "Medium", "Low")
@@ -77,9 +77,29 @@ def create_task(project, form):
         return None, clean, errors
     clean["project_id"] = project["id"]
     try:
-        return repo.create_task(clean), clean, {}
+        task_id = repo.create_task(clean)
+        apply_auto_status()
+        return task_id, clean, {}
     except DuplicateError:
         return None, clean, {"_": "Could not number the task. Please try again."}
+
+
+def schedule_warning(start, due):
+    """Warn only when the start or end date itself is a non-working date."""
+    if not start or not due:
+        return None
+    holidays = holiday_repo.dates_between(start, due)
+    if start == due:
+        if start.weekday() >= 5 or start in holidays:
+            return f"Start and end date is a non-working date: {start.strftime('%d/%m/%Y')}."
+        return None
+    labels = []
+    for label, day in (("Start date", start), ("End date", due)):
+        if day.weekday() >= 5 or day in holidays:
+            labels.append(f"{label} is a non-working date: {day.strftime('%d/%m/%Y')}")
+    if not labels:
+        return None
+    return " ".join(labels) + "."
 
 
 def update_task(task, form):

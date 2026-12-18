@@ -2,74 +2,93 @@
 {% from "_macros.html" import priority_badge, status_badge %}
 {% block title %}{{ task.task_code }} | Task Automation System{% endblock %}
 {% block content %}
-<div class="d-flex justify-content-between align-items-start mb-3">
+<div class="page-header d-flex justify-content-between align-items-start gap-3">
   <div>
-    <h1 class="h3 mb-1">{{ task.task_code }} - {{ task.title }}</h1>
-    <div>{{ priority_badge(task.priority) }} {{ status_badge(task.status) }}
+    <div class="d-flex align-items-center gap-2 mb-2">{{ priority_badge(task.priority) }} {{ status_badge(task.status) }}
       {% if task.is_overdue %}<span class="badge text-bg-danger">Overdue</span>{% endif %}</div>
-    <div class="text-muted mt-1">Project: <a href="{{ url_for('projects.detail', project_id=task.project_id) }}">{{ task.project_code }} - {{ task.project_name }}</a></div>
+    <h1 class="h3 page-title mb-1">{{ task.task_code }} - {{ task.title }}</h1>
+    <p class="muted-help mb-0">Project:
+      <a href="{{ url_for('projects.detail', project_id=task.project_id) }}">{{ task.project_code }} - {{ task.project_name }}</a></p>
   </div>
-  {% if task.project_status == 'Active' %}<a class="btn btn-outline-primary" href="{{ url_for('tasks.edit', task_id=task.id) }}">Edit Task</a>{% endif %}
+  {% if task.project_status == 'Active' %}
+  <a class="btn btn-outline-primary" href="{{ url_for('tasks.edit', task_id=task.id) }}">Edit Task</a>
+  {% endif %}
 </div>
-{% if task.project_status == 'Closed' %}<div class="alert alert-secondary">This project is closed. Reopen the project to make changes.</div>{% endif %}
+
+{% if task.project_status == 'Closed' %}<div class="alert alert-secondary">This project is closed. Reopen it to make changes.</div>{% endif %}
 {% if task.is_overdue and task.project_status == 'Active' %}
-<div class="alert alert-danger"><strong>Due date passed.</strong> Mark the task as Completed, or change the due date with a reason.</div>
+<div class="alert alert-danger"><strong>Due date passed.</strong> Mark this task Completed or change the due date.</div>
 {% endif %}
+
+<div class="row g-3 mb-3">
+  <div class="col-sm-6 col-lg-3"><div class="summary-card"><div class="summary-label">Start date</div><div class="summary-value">{{ task.start_date|dmy }}</div></div></div>
+  <div class="col-sm-6 col-lg-3"><div class="summary-card"><div class="summary-label">Due date</div><div class="summary-value">{{ task.due_date|dmy }}</div></div></div>
+  <div class="col-sm-6 col-lg-3"><div class="summary-card"><div class="summary-label">Estimated hours</div><div class="summary-value">{{ task.estimated_hours if task.estimated_hours is not none else '-' }}</div></div></div>
+  <div class="col-sm-6 col-lg-3"><div class="summary-card"><div class="summary-label">Assigned employees</div><div class="summary-value">{{ a.assigned|length }}</div></div></div>
+</div>
+
 <div class="row g-3">
-  <div class="col-lg-6">
-    <div class="card shadow-sm mb-3"><div class="card-body">
-      <h2 class="h5">Details</h2>
-      <p>{{ task.description or 'No description.' }}</p>
-      <table class="table table-sm mb-0">
-        <tr><th>Start Date</th><td>{{ task.start_date|dmy }}</td></tr>
-        <tr><th>Due Date</th><td>{{ task.due_date|dmy }}</td></tr>
-        <tr><th>Estimated Hours</th><td>{{ task.estimated_hours if task.estimated_hours is not none else '-' }}</td></tr>
-        {% if task.status == 'Blocked' %}<tr><th>Blocked Reason</th><td>{{ task.blocked_reason }}</td></tr>{% endif %}
-        {% if task.completed_at %}<tr><th>Completed On</th><td>{{ task.completed_at|dmy_time }}</td></tr>{% endif %}
-      </table>
-    </div></div>
+  <div class="col-lg-7">
+    <div class="card app-card mb-3">
+      <div class="card-header">Task Details</div>
+      <div class="card-body">
+        <p class="mb-3">{{ task.description or 'No description.' }}</p>
+        {% if task.status == 'Blocked' %}<div class="alert alert-danger"><strong>Blocked:</strong> {{ task.blocked_reason }}</div>{% endif %}
+        {% if task.completed_at %}<p class="muted-help mb-0">Completed on {{ task.completed_at|dmy_time }}</p>{% endif %}
+      </div>
+    </div>
     {% if allowed %}
-    <div class="card shadow-sm mb-3"><div class="card-body">
-      <h2 class="h5">Update Status</h2>
-      <form method="post" action="{{ url_for('tasks.change_status', task_id=task.id) }}">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <div class="mb-2"><select class="form-select" name="new_status" aria-label="New status">
-          {% for s in allowed %}<option>{{ s }}</option>{% endfor %}</select></div>
-        <div class="mb-2"><input class="form-control" name="reason" maxlength="500" placeholder="Reason (required for Blocked, optional otherwise)"></div>
-        <button class="btn btn-primary" type="submit">Update Status</button>
-      </form>
-    </div></div>
+    <div class="card app-card mb-3">
+      <div class="card-header">Update Status</div>
+      <div class="card-body">
+        <form method="post" action="{{ url_for('tasks.change_status', task_id=task.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <div class="row g-2">
+            <div class="col-md-5"><select class="form-select" name="new_status" aria-label="New status">
+              {% for s in allowed %}<option>{{ s }}</option>{% endfor %}</select></div>
+            <div class="col-md-7"><input class="form-control" name="reason" maxlength="500"
+              placeholder="Reason (required when Blocked)"></div>
+          </div>
+          <button class="btn btn-primary mt-3" type="submit">Update Status</button>
+        </form>
+      </div>
+    </div>
     {% endif %}
   </div>
-  <div class="col-lg-6">
-    <div class="card shadow-sm mb-3"><div class="card-body">
-      <h2 class="h5">Due Dates</h2>
-      <table class="table table-sm">
-        <thead><tr><th>No.</th><th>Due Date</th><th>Changed On</th><th>Reason</th></tr></thead>
-        <tbody>{% for d in due_dates %}<tr><td>{{ loop.index }}</td><td>{{ d.due_date|dmy }}</td><td>{{ d.changed_on|dmy_time }}</td><td>{{ d.reason or 'Original due date' }}</td></tr>{% endfor %}</tbody>
-      </table>
-      {% if can_change_due %}
-      <form method="post" action="{{ url_for('tasks.change_due_date', task_id=task.id) }}">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <div class="row g-2">
-          <div class="col-sm-5"><input class="form-control" type="date" name="new_due_date" aria-label="New due date" required></div>
-          <div class="col-sm-7"><input class="form-control" name="reason" maxlength="500" placeholder="Reason (required)" required></div>
-        </div>
-        <button class="btn btn-outline-primary mt-2" type="submit">Change Due Date</button>
-      </form>
-      {% elif task.status != 'Completed' and task.project_status == 'Active' %}
-      <div class="text-muted small">The due date can be changed from {{ opens_on|dmy }}.</div>
-      {% endif %}
-    </div></div>
-    <div class="card shadow-sm"><div class="card-body">
-      <h2 class="h5">Status History</h2>
-      <table class="table table-sm mb-0">
-        <thead><tr><th>Date</th><th>Change</th><th>By</th><th>Reason</th></tr></thead>
-        <tbody>{% for h in history %}<tr><td>{{ h.changed_on|dmy_time }}</td>
-          <td>{{ (h.old_status ~ ' to ' ~ h.new_status) if h.old_status else h.new_status }}</td><td>{{ h.source }}</td><td>{{ h.reason or '-' }}</td></tr>{% endfor %}</tbody>
-      </table>
-    </div></div>
+  <div class="col-lg-5">
+    <div class="card app-card mb-3">
+      <div class="card-header">Due Date</div>
+      <div class="card-body">
+        {% if can_change_due %}
+        <form method="post" action="{{ url_for('tasks.change_due_date', task_id=task.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <div class="mb-2"><input class="form-control" type="date" name="new_due_date" aria-label="New due date" required></div>
+          <div class="mb-2"><input class="form-control" name="reason" maxlength="500" placeholder="Reason (required)" required></div>
+          <button class="btn btn-outline-primary" type="submit">Change Due Date</button>
+        </form>
+        {% elif task.status != 'Completed' and task.project_status == 'Active' %}
+        <p class="muted-help mb-0">The due date can be changed from {{ opens_on|dmy }}.</p>
+        {% endif %}
+        <div class="table-responsive mt-3"><table class="table table-sm compact-table mb-0">
+          <thead><tr><th>Date</th><th>Changed</th><th>Reason</th></tr></thead>
+          <tbody>{% for d in due_dates %}<tr><td>{{ d.due_date|dmy }}</td><td>{{ d.changed_on|dmy_time }}</td><td>{{ d.reason or 'Original due date' }}</td></tr>{% endfor %}</tbody>
+        </table></div>
+      </div>
+    </div>
   </div>
 </div>
+
 {% include "tasks/_assignment.html" %}
+
+<div class="card app-card mt-3">
+  <div class="card-header">Status History</div>
+  <div class="card-body table-responsive">
+    <table class="table table-sm compact-table mb-0">
+      <thead><tr><th>Date</th><th>Change</th><th>By</th><th>Reason</th></tr></thead>
+      <tbody>{% for h in history %}<tr><td>{{ h.changed_on|dmy_time }}</td>
+        <td>{{ (h.old_status ~ ' to ' ~ h.new_status) if h.old_status else h.new_status }}</td>
+        <td>{{ h.source }}</td><td>{{ h.reason or '-' }}</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+</div>
 {% endblock %}

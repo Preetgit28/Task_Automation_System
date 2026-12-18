@@ -1,6 +1,8 @@
 """In-memory stand-ins for the database layer, used by the automated tests (no MySQL needed)."""
 from datetime import datetime
 
+from app import clock
+
 from werkzeug.security import generate_password_hash
 
 from app.repositories.connection import DuplicateError
@@ -261,6 +263,9 @@ class FakeRecordRepo:
         return [r for r in self.rests.values() if r["status"] == "Scheduled" and s <= r["rest_date"] <= e
                 and (not employee_id or r["employee_id"] == employee_id)]
 
+    def expiring_comp_offs(self, start, end):
+        return []
+
 
 class FakeAssignmentRepo:
     def __init__(self, tasks, employees):
@@ -271,7 +276,9 @@ class FakeAssignmentRepo:
         for r in self.rows:
             if r["task_id"] == task_id:
                 e = self.employees.get(r["employee_id"])
-                out.append({**r, "employee_code": e["employee_code"], "full_name": e["full_name"], "is_active": e["is_active"]})
+                out.append({**r, "assignment_id": r.get("assignment_id", len(out) + 1),
+                            "employee_code": e["employee_code"], "full_name": e["full_name"],
+                            "is_active": e["is_active"]})
         return out
 
     def open_work(self):
@@ -283,19 +290,97 @@ class FakeAssignmentRepo:
                                                  "project_code")}, "task_id": t["id"], "employee_id": r["employee_id"]})
         return out
 
-    def add(self, task_id, employee_ids, reason):
+    def add(self, task_id, employee_ids, reason, hours_by_employee=None,
+            schedule_by_employee=None):
+        hours_by_employee = hours_by_employee or {}
+        schedule_by_employee = schedule_by_employee or {}
         for i in employee_ids:
+            schedule = schedule_by_employee.get(i)
             self.rows.append({"task_id": task_id, "employee_id": i, "assigned_on": self.tasks.now,
-                              "assign_reason": reason, "removed_on": None, "remove_reason": None})
+                              "assigned_hours": None if schedule else hours_by_employee.get(i),
+                              "assign_reason": reason, "removed_on": None, "remove_reason": None,
+                              "schedule": schedule or {}, "assignment_id": len(self.rows) + 1})
 
     def remove(self, task_id, employee_id, reason):
         for r in self.rows:
             if (r["task_id"], r["employee_id"], r["removed_on"]) == (task_id, employee_id, None):
                 r.update(removed_on=self.tasks.now, remove_reason=reason)
 
+    def set_hours(self, task_id, employee_id, hours):
+        for r in self.rows:
+            if (r["task_id"], r["employee_id"], r["removed_on"]) == (task_id, employee_id, None):
+                r["assigned_hours"] = hours
+
+    def set_schedule(self, task_id, employee_id, schedule):
+        for r in self.rows:
+            if (r["task_id"], r["employee_id"], r["removed_on"]) == (task_id, employee_id, None):
+                r["schedule"] = schedule
+                r["assigned_hours"] = None
+
+    def hours_for_range(self, start, end):
+        out = []
+        for r in self.rows:
+            t = self.tasks.get(r["task_id"])
+            effective_due = max(t["due_date"], clock.today())
+            if (r["removed_on"] is None and t["status"] not in ("Blocked", "Completed")
+                    and t["project_status"] == "Active"
+                    and t["start_date"] <= end and effective_due >= start):
+                schedule = r.get("schedule", {})
+                if schedule:
+                    for work_date, hours in schedule.items():
+                        if start <= work_date <= end:
+                            out.append({"employee_id": r["employee_id"], "assigned_hours": hours,
+                                        "work_date": work_date, "task_id": r["task_id"],
+                                        "start_date": work_date, "due_date": work_date})
+                elif r.get("assigned_hours") is not None:
+                    out.append({"employee_id": r["employee_id"], "assigned_hours": r["assigned_hours"],
+                                "work_date": None, "task_id": r["task_id"],
+                                "start_date": t["start_date"], "due_date": effective_due})
+        return out
+
+    def schedule_for_task(self, task_id):
+        out = {}
+        for r in self.rows:
+            if r["task_id"] == task_id and r["removed_on"] is None and r.get("schedule"):
+                out[r["employee_id"]] = r["schedule"]
+        return out
+
     def handover(self, employee_id, moves, reason):
         for task_id, new_id, already in moves:
             self.remove(task_id, employee_id, reason)
             if not already:
-                self.add(task_id, [new_id], reason)
+                self.add(task_id, [new_id], reason, {new_id: 8})
         self.employees.set_active(employee_id, False)
+
+
+class EmptyAssignmentRepo:
+    def hours_for_range(self, start, end):
+        return []
+
+    def schedule_for_task(self, task_id):
+        return {}
+
+
+class FakeAlertRepo:
+    def __init__(self):
+        self.rows, self.next_id = [], 1
+
+    def add(self, alert_type, dedupe_key, message, task_id=None, employee_id=None):
+        if any(r["dedupe_key"] == dedupe_key for r in self.rows):
+            return 0
+        self.rows.append({"id": self.next_id, "alert_type": alert_type, "dedupe_key": dedupe_key,
+                          "task_id": task_id, "employee_id": employee_id, "message": message,
+                          "created_at": datetime(2026, 12, 16, 10, 0), "read_on": None})
+        self.next_id += 1
+        return 1
+
+    def unread(self):
+        return [r for r in self.rows if r["read_on"] is None]
+
+    def unread_count(self):
+        return len(self.unread())
+
+    def mark_read(self, alert_id):
+        for r in self.rows:
+            if r["id"] == alert_id:
+                r["read_on"] = datetime(2026, 12, 16, 10, 1)

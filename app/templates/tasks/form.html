@@ -2,10 +2,10 @@
 {% from "_macros.html" import field with context %}
 {% block title %}{{ title }} | Task Automation System{% endblock %}
 {% block content %}
-<h1 class="h3 mb-1">{{ title }}</h1>
-<p class="text-muted">Project: {{ project.project_code }} - {{ project.name }}</p>
+<div class="page-header"><h1 class="h3 page-title mb-1">{{ title }}</h1>
+  <p class="muted-help mb-0">Project: <strong>{{ project.project_code }} - {{ project.name }}</strong></p></div>
 {% if errors.get('_') %}<div class="alert alert-danger">{{ errors['_'] }}</div>{% endif %}
-<div class="card shadow-sm form-card"><div class="card-body p-4">
+<div class="card app-card form-card"><div class="card-body p-4">
   <form method="post" novalidate>
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     {{ field('title', 'Task Title', required=True, values=values, errors=errors) }}
@@ -27,8 +27,73 @@
       {{ field('due_date', 'Due Date', 'date', required=True, values=values, errors=errors) }}
     {% endif %}
     {{ field('estimated_hours', 'Estimated Hours (optional)', 'number', hint='Optional. Up to 2 decimals.', values=values, errors=errors) }}
-    <button class="btn btn-primary" type="submit">Save</button>
+    {% if not editing %}
+    <div class="mb-4">
+      <h2 class="section-title">Recommended Employees</h2>
+      <p class="muted-help mt-1">Choose an employee, then choose a full day or enter custom hours.</p>
+      <div class="mb-3">
+        <label class="form-label" for="task-employee-search">Search employees</label>
+        <input class="form-control" id="task-employee-search" type="search"
+               placeholder="Search by employee name or ID">
+      </div>
+      <div id="task-recommendations" class="d-grid gap-2">
+        <div class="text-muted small">Enter both dates to load recommendations.</div>
+      </div>
+    </div>
+    {% endif %}
+    {% if schedule_warning %}
+    <div class="alert alert-warning">
+      <strong>Please confirm the dates.</strong> {{ schedule_warning }}
+      <div class="form-check mt-2"><input class="form-check-input" type="checkbox" name="confirm_schedule" value="1" id="confirm_schedule">
+        <label class="form-check-label" for="confirm_schedule">I confirm this date range</label></div>
+    </div>
+    {% endif %}
+    <button class="btn btn-primary" type="submit">{{ 'Create Task' if not editing else 'Save Changes' }}</button>
     <a class="btn btn-outline-secondary" href="{{ url_for('projects.detail', project_id=project.id) if not editing else url_for('tasks.detail', task_id=task.id) }}">Cancel</a>
   </form>
 </div></div>
+{% if not editing %}
+<script>
+  (function () {
+    const start = document.getElementById("start_date");
+    const end = document.getElementById("due_date");
+    const target = document.getElementById("task-recommendations");
+    const search = document.getElementById("task-employee-search");
+    search.addEventListener("input", function () {
+      const query = search.value.trim().toLowerCase();
+      target.querySelectorAll(".employee-choice").forEach(function (choice) {
+        choice.hidden = query && !choice.textContent.toLowerCase().includes(query);
+      });
+    });
+    async function load() {
+      if (!start.value || !end.value) return;
+      const response = await fetch("{{ url_for('tasks.recommendations') }}?start=" + start.value + "&end=" + end.value);
+      if (!response.ok) return;
+      const data = await response.json();
+      target.replaceChildren();
+      data.rows.forEach(function (row) {
+        const line = document.createElement("div");
+        line.className = "employee-choice employee-choice-grid";
+        const top = document.createElement("div");
+        top.className = "employee-details";
+        const check = document.createElement("input");
+        check.type = "checkbox"; check.name = "employee_id"; check.value = row.id;
+        check.className = "form-check-input";
+        const label = document.createElement("label");
+        label.className = "employee-name";
+        label.textContent = row.name + " - " + row.status + " (" + row.free_hours + " available h)";
+        top.append(check, label);
+        const schedule = document.createElement("div");
+        schedule.className = "employee-schedule";
+        line.append(top, schedule);
+        renderAssignmentSchedule(schedule, row.id, row.days);
+        target.append(line);
+      });
+    }
+    start.addEventListener("change", load);
+    end.addEventListener("change", load);
+    load();
+  })();
+</script>
+{% endif %}
 {% endblock %}

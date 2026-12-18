@@ -11,13 +11,13 @@
 {% if error %}<div class="alert alert-danger">{{ error }}</div>
 {% elif not result %}<div class="alert alert-secondary">This employee is not active, so no availability is shown.</div>
 {% else %}
-<p>Status: <strong>{{ result.status }}</strong> &middot; Working days: {{ result.working_days }} &middot; Hours lost: {{ '%.1f'|format(result.lost_hours) }} &middot; Hours left: {{ '%.1f'|format(result.left_hours) }}</p>
+<p>Status: <strong>{{ result.status }}</strong> &middot; Working days: {{ result.working_days }} &middot; Assigned hours: {{ '%.1f'|format(result.assigned_hours) }} &middot; Available hours: {{ '%.1f'|format(result.left_hours) }}</p>
 <table class="table table-bordered bg-white align-middle">
-  <thead class="table-light"><tr><th>Date</th><th>Day</th><th>Hours Lost</th><th>Hours Left</th><th>Reason</th></tr></thead>
+  <thead class="table-light"><tr><th>Date</th><th>Day</th><th>Assigned Hours</th><th>Available Hours</th><th>Reason</th></tr></thead>
   <tbody>
   {% for d in result.days %}
     <tr class="{{ 'table-danger' if d.full_off }}"><td>{{ d.date|dmy }}</td><td>{{ d.date.strftime('%A') }}</td>
-      <td>{{ '%.1f'|format(d.lost / 60) }}</td><td>{{ '%.1f'|format(d.remaining / 60) }}</td><td>{{ d.reasons|join('; ') or '-' }}</td></tr>
+      <td>{{ '%.1f'|format(d.assigned_hours) }}</td><td>{{ '%.1f'|format(d.remaining / 60) }}</td><td>{{ d.reasons|join('; ') or '-' }}</td></tr>
   {% else %}<tr><td colspan="5" class="text-center text-muted">No working days in this range.</td></tr>{% endfor %}
   </tbody></table>
 {% endif %}
