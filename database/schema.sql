@@ -215,3 +215,53 @@ CREATE TABLE IF NOT EXISTS task_assignments (
   CONSTRAINT fk_assignment_employee FOREIGN KEY (employee_id) REFERENCES employees(id),
   CONSTRAINT ck_assignment_reason CHECK (removed_on IS NULL OR remove_reason IS NOT NULL)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Date-by-date hours for a task assignment. Existing assignments use assigned_hours
+-- as a fallback; new assignments store one row per working date.
+CREATE TABLE IF NOT EXISTS task_assignment_hours (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  assignment_id BIGINT UNSIGNED NOT NULL,
+  work_date DATE NOT NULL,
+  assigned_hours DECIMAL(4,2) NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_assignment_date (assignment_id, work_date),
+  KEY ix_assignment_hours_date (work_date),
+  CONSTRAINT fk_assignment_hours_assignment FOREIGN KEY (assignment_id)
+    REFERENCES task_assignments(id),
+  CONSTRAINT ck_assignment_hours_day CHECK (assigned_hours >= 0 AND assigned_hours <= 8)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- ===== Phase 4.1: working hours, alerts and automation (safe to run again) =====
+-- assigned_hours is nullable so existing assignments remain visible as "Hours not set".
+DROP PROCEDURE IF EXISTS phase4_1_migrate;
+DELIMITER //
+CREATE PROCEDURE phase4_1_migrate()
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'task_assignments' AND COLUMN_NAME = 'assigned_hours'
+  ) THEN
+    ALTER TABLE task_assignments
+      ADD COLUMN assigned_hours DECIMAL(4,2) NULL AFTER assigned_on,
+      ADD CONSTRAINT ck_assignment_hours CHECK (assigned_hours IS NULL OR (assigned_hours > 0 AND assigned_hours <= 8));
+  END IF;
+END//
+DELIMITER ;
+CALL phase4_1_migrate();
+DROP PROCEDURE phase4_1_migrate;
+
+CREATE TABLE IF NOT EXISTS alerts (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  alert_type VARCHAR(40) NOT NULL,
+  dedupe_key VARCHAR(190) NOT NULL,
+  task_id BIGINT UNSIGNED NULL,
+  employee_id BIGINT UNSIGNED NULL,
+  message VARCHAR(500) NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  read_on DATETIME NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_alert_dedupe (dedupe_key),
+  KEY ix_alert_read (read_on, created_at),
+  CONSTRAINT fk_alert_task FOREIGN KEY (task_id) REFERENCES tasks(id),
+  CONSTRAINT fk_alert_employee FOREIGN KEY (employee_id) REFERENCES employees(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

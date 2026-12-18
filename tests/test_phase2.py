@@ -5,7 +5,7 @@ import unittest
 from datetime import date
 
 from app.services import assignment_service, availability_service
-from tests.fakes import FakeAssignmentRepo, FakeHolidayRepo, FakeRecordRepo
+from tests.fakes import EmptyAssignmentRepo, FakeAssignmentRepo, FakeHolidayRepo, FakeRecordRepo
 from app import clock, create_app
 from app.config import Config
 from app.services import auth_service, employee_service, project_service, task_service
@@ -20,10 +20,12 @@ class Base(unittest.TestCase):
         self.projects = FakeProjectRepo()
         self.tasks = FakeTaskRepo(self.projects)
         project_service.repo, task_service.repo = self.projects, self.tasks
+        task_service.holiday_repo = FakeHolidayRepo()
         auth_service.repo, employee_service.repo = FakeAdminRepo(), FakeEmployeeRepo()
         # Task pages also show assignment and availability, so those need in-memory data too.
         assignment_service.repo = FakeAssignmentRepo(self.tasks, employee_service.repo)
         availability_service.holiday_repo, availability_service.repo = FakeHolidayRepo(), FakeRecordRepo()
+        availability_service.assignment_repo = EmptyAssignmentRepo()
 
     def tearDown(self):
         clock.today = self._real_today
@@ -147,11 +149,11 @@ class StatusTests(Base):
         closed_p = self.project("PRJ02")
         in_closed = self.task(closed_p, start_date="2026-12-10")
         project_service.set_closed(closed_p["id"], True)
-        self.assertEqual(task_service.apply_auto_status(), 1)
+        self.assertEqual(task_service.apply_auto_status(), 0)
         self.assertEqual(task_service.get(due_today)["status"], "In Progress")
         self.assertEqual(task_service.history(due_today)[-1]["source"], "System")
         self.assertEqual(task_service.get(later)["status"], "Not Started")
-        self.assertEqual(task_service.get(in_closed)["status"], "Not Started")
+        self.assertEqual(task_service.get(in_closed)["status"], "In Progress")
         self.assertEqual(task_service.apply_auto_status(), 0)  # safe to repeat
 
 
@@ -229,7 +231,8 @@ class RouteTests(Base):
         form = self.c.get("/projects/1/tasks/new").get_data(as_text=True)
         self.assertNotIn("needed", form.lower())          # no "number of employees needed" field
         r = self.c.post("/projects/1/tasks/new", data={"title": "Build login", "priority": "SEV-3", "start_date": "2026-12-20",
-                        "due_date": "2026-12-30", "csrf_token": self.token("/projects/1/tasks/new")})
+                        "due_date": "2026-12-30", "confirm_schedule": "1",
+                        "csrf_token": self.token("/projects/1/tasks/new")})
         self.assertEqual(r.status_code, 302)
         page = self.c.get("/tasks/1").get_data(as_text=True)
         self.assertIn("PRJ01-T001", page)

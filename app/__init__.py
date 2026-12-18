@@ -7,7 +7,7 @@ from app import clock
 from app.config import Config
 
 
-def create_app(config_class=Config):
+def create_app(config_class=Config, scheduler=False):
     app = Flask(__name__)
     app.config.from_object(config_class)
 
@@ -19,6 +19,7 @@ def create_app(config_class=Config):
     from app.routes.holidays import holidays_bp
     from app.routes.records import records_bp
     from app.routes.availability import availability_bp
+    from app.routes.alerts import alerts_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(main_bp)
@@ -28,6 +29,7 @@ def create_app(config_class=Config):
     app.register_blueprint(holidays_bp)
     app.register_blueprint(records_bp)
     app.register_blueprint(availability_bp)
+    app.register_blueprint(alerts_bp)
 
     app.jinja_env.filters["dmy"] = lambda d: d.strftime("%d/%m/%Y") if d else "-"
     app.jinja_env.filters["dmy_time"] = lambda d: d.strftime("%d/%m/%Y %H:%M") if d else "-"
@@ -67,4 +69,7 @@ def create_app(config_class=Config):
         return render_template("error.html", title="Page not found",
                                message="The page you requested does not exist."), 404
 
+    if scheduler:
+        from app.services import scheduler as background
+        background.start(app)
     return app

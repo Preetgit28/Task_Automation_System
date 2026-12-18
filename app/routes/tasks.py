@@ -1,4 +1,6 @@
-from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+from datetime import date
+
+from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, url_for
 
 from app.services import assignment_service, project_service, task_service
 from app.utils import login_required
@@ -25,12 +27,29 @@ def new(project_id):
         abort(404)
     values, errors = {"priority": "Medium"}, {}
     if request.method == "POST":
-        new_id, values, errors = task_service.create_task(project, request.form)
+        clean, validation_errors = task_service.validate(request.form)
+        warning = task_service.schedule_warning(clean.get("start_date"), clean.get("due_date"))
+        if warning and request.form.get("confirm_schedule") != "1":
+            values, errors = clean, {"_": warning}
+            new_id = None
+        else:
+            new_id, values, errors = task_service.create_task(project, request.form)
         if new_id:
-            flash("Task added.", "success")
+            ids = request.form.getlist("employee_id", type=int)
+            if ids:
+                task = task_service.get(new_id)
+                schedules, schedule_error = assignment_service.schedule_from_form(
+                    request.form, task, ids)
+                error = schedule_error or assignment_service.assign(
+                    task, ids, request.form.get("reason"),
+                    schedule_by_employee=schedules)
+                flash(error or "Task and employee assignments added.", "danger" if error else "success")
+            else:
+                flash("Task added.", "success")
             return redirect(url_for("tasks.detail", task_id=new_id))
     return render_template("tasks/form.html", title="Add Task", project=project, values=values, errors=errors,
-                           editing=False, priorities=task_service.PRIORITIES)
+                           editing=False, priorities=task_service.PRIORITIES,
+                           schedule_warning=warning if request.method == "POST" else None)
 
 
 @tasks_bp.route("/tasks/<int:task_id>")
@@ -93,9 +112,42 @@ def assign(task_id):
     task = task_service.get(task_id)
     if task is None:
         abort(404)
-    error = assignment_service.assign(task, request.form.getlist("employee_id", type=int), request.form.get("reason"))
+    ids = request.form.getlist("employee_id", type=int)
+    schedules, schedule_error = assignment_service.schedule_from_form(request.form, task, ids)
+    error = schedule_error or assignment_service.assign(
+        task, ids, request.form.get("reason"), schedule_by_employee=schedules)
     flash(error or "Employees assigned.", "danger" if error else "success")
     return redirect(url_for("tasks.detail", task_id=task_id))
+
+
+@tasks_bp.route("/tasks/<int:task_id>/hours/<int:employee_id>", methods=["POST"])
+@login_required
+def set_hours(task_id, employee_id):
+    task = task_service.get(task_id)
+    if task is None:
+        abort(404)
+    error = assignment_service.set_hours(task, employee_id, request.form.get("assigned_hours"))
+    flash(error or "Hours updated.", "danger" if error else "success")
+    return redirect(url_for("tasks.detail", task_id=task_id))
+
+
+@tasks_bp.route("/tasks/recommendations")
+@login_required
+def recommendations():
+    try:
+        start, end = date.fromisoformat(request.args.get("start", "")), date.fromisoformat(request.args.get("end", ""))
+    except ValueError:
+        return jsonify(error="Enter valid dates."), 400
+    if start > end:
+        return jsonify(error="The end date cannot be before the start date."), 400
+    rows = assignment_service.candidates(start, end)
+    return jsonify(rows=[{
+        "id": r["employee"]["id"], "name": r["employee"]["full_name"],
+        "status": r["status"], "free_hours": r["left_hours"],
+        "days": [{"date": d["date"].isoformat(),
+                  "available_hours": 0 if d["record_full_off"] else d["remaining"] / 60,
+                  "full_off": d["record_full_off"]} for d in r["days"]]
+    } for r in rows])
 
 
 @tasks_bp.route("/tasks/<int:task_id>/unassign/<int:employee_id>", methods=["POST"])

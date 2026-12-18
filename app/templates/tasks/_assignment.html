@@ -1,76 +1,148 @@
-<div class="card shadow-sm mt-3"><div class="card-body">
-  <h2 class="h5">Assigned Employees</h2>
-  {% if a.locked %}<div class="alert alert-secondary py-2">{{ a.locked }}</div>
-  {% else %}<p class="text-muted small">Availability is checked for {{ a.start|dmy }}{% if a.end != a.start %} to {{ a.end|dmy }}{% endif %}.</p>{% endif %}
-  <div class="table-responsive"><table class="table table-sm align-middle">
-    <thead><tr><th>Employee</th><th>Assigned On</th><th>Availability</th><th>Hours Lost</th><th>Full Days Off</th><th>Remove</th></tr></thead>
-    <tbody>
-    {% for p in a.assigned %}
-      <tr>
-        <td>{{ p.employee_code }} - {{ p.full_name }}{% if not p.is_active %} <span class="badge text-bg-danger">Inactive - replace</span>{% endif %}</td>
-        <td>{{ p.assigned_on|dmy }}</td>
-        <td>{{ p.check.status if p.check else '-' }}</td>
-        <td>{{ '%g'|format(p.check.lost_hours) if p.check else '-' }}</td>
-        <td>{% if p.check %}{% for d in p.check.full_off_dates %}{{ d|dmy }}{{ ', ' if not loop.last }}{% else %}-{% endfor %}{% else %}-{% endif %}</td>
-        <td>{% if not a.locked %}
-          <form class="d-flex gap-2" method="post" action="{{ url_for('tasks.unassign', task_id=task.id, employee_id=p.employee_id) }}">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-            <input class="form-control form-control-sm" name="reason" maxlength="500" placeholder="Reason (required)" aria-label="Reason for removal" required>
-            <button class="btn btn-sm btn-outline-danger" type="submit">Remove</button>
-          </form>{% endif %}
-        </td>
-      </tr>
-    {% else %}
-      <tr><td colspan="6" class="text-muted">No employee is assigned.</td></tr>
-    {% endfor %}
-    </tbody>
-  </table></div>
-
-  {% if not a.locked %}
-  {% if a.warning %}
-  <div class="alert alert-warning"><strong>No employee is Available for these dates.</strong>
-    {% if a.warning.next_free %}The next working day on which someone is free is {{ a.warning.next_free|dmy }}.
-    {% else %}No one is free in the next few months.{% endif %}</div>
-  {% endif %}
-  {% if a.movable %}
-  <div class="alert alert-danger"><strong>SEV-3: these people are on lower-priority tasks and could be moved.</strong> Nothing changes unless you do it.
-    <ul class="mb-0">{% for m in a.movable %}<li>{{ m.employee.full_name }} ({{ m.status }}):
-      {% for t in m.tasks %}<a href="{{ url_for('tasks.detail', task_id=t.task_id) }}">{{ t.task_code }}</a> {{ t.priority }}{{ ', ' if not loop.last }}{% endfor %}</li>{% endfor %}</ul>
+<div class="card app-card mt-3">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <span>Employee Assignment</span>
+    {% if not a.locked %}<span class="muted-help">Checked dates: {{ a.start|dmy }}{% if a.end != a.start %} to {{ a.end|dmy }}{% endif %}</span>{% endif %}
   </div>
-  {% endif %}
-  <h3 class="h6 mt-3">Recommended Employees</h3>
-  <form method="post" action="{{ url_for('tasks.assign', task_id=task.id) }}">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <div class="table-responsive"><table class="table table-sm align-middle">
-      <thead><tr><th>Select</th><th>Employee</th><th>Availability</th><th>In Progress</th><th>Not Started</th><th>Hours Lost</th><th>Full Days Off</th></tr></thead>
-      <tbody>
-      {% for r in a.others %}
-        <tr>
-          <td><input class="form-check-input" type="checkbox" name="employee_id" value="{{ r.employee.id }}" id="emp{{ r.employee.id }}" {{ 'checked' if r.employee.id == a.suggested_id }}></td>
-          <td><label for="emp{{ r.employee.id }}">{{ r.employee.employee_code }} - {{ r.employee.full_name }}</label></td>
-          <td>{{ r.status }}</td><td>{{ r.workload }}</td><td>{{ r.not_started }}</td><td>{{ '%g'|format(r.lost_hours) }}</td>
-          <td>{% for d in r.full_off_dates %}{{ d|dmy }}{{ ', ' if not loop.last }}{% else %}-{% endfor %}</td>
-        </tr>
-      {% else %}
-        <tr><td colspan="7" class="text-muted">No other active employees.</td></tr>
-      {% endfor %}
-      </tbody>
-    </table></div>
-    {% if a.others %}
-    <div class="row g-2">
-      <div class="col-sm-9"><input class="form-control" name="reason" maxlength="500" placeholder="Note (optional)" aria-label="Note"></div>
-      <div class="col-sm-3"><button class="btn btn-primary w-100" type="submit">Assign Selected</button></div>
+  <div class="card-body">
+    {% if a.locked %}<div class="alert alert-secondary mb-0">{{ a.locked }}</div>{% else %}
+    <h2 class="section-title mb-3">Currently Assigned</h2>
+    <div class="table-responsive">
+      <table class="table table-sm compact-table align-middle mb-0">
+        <thead><tr><th>Employee</th><th>Assigned On</th><th>Availability</th><th>Hours / Day</th><th>Available Hours</th><th>Remove</th></tr></thead>
+        <tbody>
+        {% for p in a.assigned %}
+          <tr>
+            <td><strong>{{ p.employee_code }} - {{ p.full_name }}</strong>
+              {% if not p.is_active %}<span class="badge text-bg-danger">Inactive</span>{% endif %}</td>
+            <td>{{ p.assigned_on|dmy }}</td>
+            <td>{{ p.check.status if p.check else '-' }}</td>
+            <td>
+              {% if p.assigned_hours is none %}<span class="badge text-bg-warning">Hours not set</span>{% else %}<strong>{{ '%g'|format(p.assigned_hours) }}</strong>{% endif %}
+              <form class="d-flex gap-1 mt-1" method="post" action="{{ url_for('tasks.set_hours', task_id=task.id, employee_id=p.employee_id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input class="form-control form-control-sm hours-control" type="number" name="assigned_hours"
+                       min="0.01" max="8" step="0.01" value="{{ p.assigned_hours if p.assigned_hours is not none else 8 }}"
+                       aria-label="Hours per day">
+                <button class="btn btn-sm btn-outline-primary" type="submit">Update</button>
+              </form>
+            </td>
+            <td>{{ '%g'|format(p.check.left_hours) if p.check else '-' }}</td>
+            <td>
+              <form class="d-flex gap-2" method="post" action="{{ url_for('tasks.unassign', task_id=task.id, employee_id=p.employee_id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input class="form-control form-control-sm" name="reason" maxlength="500" placeholder="Reason required" aria-label="Reason for removal" required>
+                <button class="btn btn-sm btn-outline-danger" type="submit">Remove</button>
+              </form>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="6" class="text-muted">No employee is assigned yet.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
     </div>
-    {% endif %}
-  </form>
-  {% endif %}
 
-  {% if a.history %}
-  <h3 class="h6 mt-4">Assignment History</h3>
-  <div class="table-responsive"><table class="table table-sm mb-0">
-    <thead><tr><th>Employee</th><th>Assigned On</th><th>Note</th><th>Removed On</th><th>Removal Reason</th></tr></thead>
-    <tbody>{% for h in a.history %}<tr><td>{{ h.full_name }}</td><td>{{ h.assigned_on|dmy_time }}</td><td>{{ h.assign_reason or '-' }}</td>
-      <td>{{ h.removed_on|dmy_time }}</td><td>{{ h.remove_reason or '-' }}</td></tr>{% endfor %}</tbody>
-  </table></div>
-  {% endif %}
-</div></div>
+    {% if a.warning %}
+    <div class="alert alert-warning mt-3"><strong>No employee is available for these dates.</strong>
+      {% if a.warning.next_free %}The next available working day is {{ a.warning.next_free|dmy }}.{% endif %}</div>
+    {% endif %}
+
+    <h2 class="section-title mt-4 mb-3">Recommended Employees</h2>
+    <div class="mb-3">
+      <label class="form-label" for="task-page-employee-search">Search employees</label>
+      <input class="form-control" id="task-page-employee-search" type="search"
+             placeholder="Search by employee name or ID">
+    </div>
+    <form method="post" action="{{ url_for('tasks.assign', task_id=task.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="row g-2">
+      {% for r in a.others %}
+        <div class="col-lg-6">
+          <div class="employee-choice employee-choice-grid">
+            <div class="employee-details">
+              <input class="form-check-input mt-1" type="checkbox" name="employee_id" value="{{ r.employee.id }}"
+                     id="emp{{ r.employee.id }}" {{ 'checked' if r.employee.id == a.suggested_id }}>
+              <div class="flex-grow-1">
+                <label class="form-label fw-semibold mb-1" for="emp{{ r.employee.id }}">{{ r.employee.employee_code }} - {{ r.employee.full_name }}</label>
+                <div class="d-flex gap-2 flex-wrap muted-help">
+                  <span>{{ r.status }}</span><span>{{ '%g'|format(r.left_hours) }} available h</span>
+                  <span>{{ r.workload }} in progress</span>
+                </div>
+              </div>
+            </div>
+            <details class="schedule-details employee-schedule">
+              <summary class="schedule-summary">Working-day hours</summary>
+              <div class="schedule-bulk">
+                <button class="btn btn-sm btn-outline-primary schedule-use-available" type="button">Use available hours</button>
+                <button class="btn btn-sm btn-outline-primary schedule-use-full" type="button">Use full day</button>
+                <input class="form-control form-control-sm schedule-custom" type="number" min="0" max="8" step="0.01" value="8"
+                       aria-label="Hours for all working dates">
+                <button class="btn btn-sm btn-outline-primary schedule-use-custom" type="button">Apply custom hours</button>
+              </div>
+              <table class="table table-sm schedule-table mb-0">
+                <thead><tr><th>Date</th><th>Available</th><th>Assign hours</th></tr></thead>
+                <tbody>
+                {% for d in r.days %}
+                  <tr><td>{{ d.date|dmy }}</td>
+                    <td>{{ '%.1f'|format(0 if d.record_full_off else d.remaining / 60) }} h</td>
+                    <td><input class="form-control form-control-sm schedule-hours" type="number"
+                               name="schedule_{{ r.employee.id }}_{{ d.date.isoformat() }}"
+                               min="0" max="8" step="0.01"
+                               value="{{ '0' if d.record_full_off else '%.2f'|format(d.remaining / 60) }}"
+                               data-available="{{ '0' if d.record_full_off else '%.2f'|format(d.remaining / 60) }}"
+                               data-full-off="{{ 'true' if d.record_full_off else 'false' }}"
+                               aria-label="Hours for {{ d.date|dmy }}"></td></tr>
+                {% endfor %}
+                </tbody>
+              </table>
+            </details>
+          </div>
+        </div>
+      {% else %}
+        <div class="col-12 text-muted">No other active employees.</div>
+      {% endfor %}
+      </div>
+      {% if a.others %}
+      <div class="row g-2 mt-3">
+        <div class="col-md-9"><input class="form-control" name="reason" maxlength="500" placeholder="Note (optional)" aria-label="Note"></div>
+        <div class="col-md-3"><button class="btn btn-primary w-100" type="submit">Assign Selected</button></div>
+      </div>
+      {% endif %}
+    </form>
+    {% endif %}
+  </div>
+</div>
+{% if a.history %}
+<div class="card app-card mt-3">
+  <div class="card-header">Assignment History</div>
+  <div class="card-body table-responsive">
+    <table class="table table-sm compact-table mb-0">
+      <thead><tr><th>Employee</th><th>Assigned</th><th>Note</th><th>Removed</th><th>Removal Reason</th></tr></thead>
+      <tbody>{% for h in a.history %}<tr><td>{{ h.full_name }}</td><td>{{ h.assigned_on|dmy_time }}</td>
+        <td>{{ h.assign_reason or '-' }}</td><td>{{ h.removed_on|dmy_time }}</td><td>{{ h.remove_reason or '-' }}</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+<script>
+  const taskPageSearch = document.getElementById("task-page-employee-search");
+  taskPageSearch.addEventListener("input", function () {
+    const query = taskPageSearch.value.trim().toLowerCase();
+    document.querySelectorAll(".employee-choice-grid").forEach(function (choice) {
+      choice.hidden = query && !choice.textContent.toLowerCase().includes(query);
+    });
+  });
+  document.querySelectorAll(".schedule-details").forEach(function (details) {
+    const inputs = details.querySelectorAll(".schedule-hours");
+    details.querySelector(".schedule-use-available").addEventListener("click", function () {
+      inputs.forEach(function (input) { input.value = input.dataset.available; });
+    });
+    details.querySelector(".schedule-use-full").addEventListener("click", function () {
+      inputs.forEach(function (input) { input.value = input.dataset.fullOff === "true" ? "0" : "8"; });
+    });
+    details.querySelector(".schedule-use-custom").addEventListener("click", function () {
+      const value = details.querySelector(".schedule-custom").value;
+      inputs.forEach(function (input) { input.value = value; });
+    });
+  });
+</script>

@@ -9,7 +9,7 @@ from app import create_app
 from app.config import Config
 from app.services import availability_calc as calc
 from app.services import availability_service, holiday_service, record_service
-from tests.fakes import PASSWORD, FakeHolidayRepo, FakeRecordRepo
+from tests.fakes import PASSWORD, EmptyAssignmentRepo, FakeHolidayRepo, FakeRecordRepo
 from tests.test_phase2 import Base
 
 D = date  # 2026-12-21 is a Monday
@@ -57,6 +57,7 @@ class Base3(Base):
         self.holidays, self.records = FakeHolidayRepo(), FakeRecordRepo()
         holiday_service.repo = record_service.holiday_repo = availability_service.holiday_repo = self.holidays
         record_service.repo = availability_service.repo = self.records
+        availability_service.assignment_repo = EmptyAssignmentRepo()
         from app.services import employee_service
         for i, (code, name, active) in enumerate([("EMP001", "Asha", 1), ("EMP002", "Ravi", 1), ("EMP003", "Meera", 0)], 1):
             employee_service.repo.rows[i] = {"id": i, "employee_code": code, "full_name": name, "email": f"{name}@x.com",
@@ -322,7 +323,7 @@ class RouteTests3(Base3):
         r = self.c.post(url, data={**data, "confirm_overlap": "1"})
         self.assertEqual(r.status_code, 302)
         avail = self.c.get("/availability/employee/1?start=2026-12-21&end=2026-12-21").get_data(as_text=True)
-        self.assertIn("6.0", avail)
+        self.assertIn("Available hours: 2.0", avail)
         self.assertIn("Leave (First Half); Support duty 13:00-17:00", avail)
 
     def test_availability_page_and_bad_range(self):
